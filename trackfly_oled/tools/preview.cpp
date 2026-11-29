@@ -69,6 +69,8 @@ int main() {
   n.artist = "Pink Floyd"; n.album = "Wish You Were Here (2011 Remaster)";
   n.metaL = "APPLE MUSIC \xC2\xB7 1/5"; n.metaR = "0:52 / 13:31"; n.progress = 52.0f / 811;
   screens::nowPlaying(n, 5200); save("3-scrolling");
+  n.speed = 3; screens::nowPlaying(n, 60000); save("3b-scroll-off"); n.speed = 1;
+  screens::miniClock("21:47", 120, 38); save("6c-mini-clock");
 
   n.title = "\xC4\xB0stanbul\xE2\x80\x99u Dinliyorum";   // Istanbul'u Dinliyorum with Turkish I
   n.artist = "Zeki M\xC3\xBCren"; n.album = "Gazeller"; n.metaL = "SPOTIFY"; n.metaR = "1:05 / 3:58";

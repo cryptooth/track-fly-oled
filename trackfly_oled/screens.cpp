@@ -36,11 +36,15 @@ static void disc(float cx, float cy, float r, uint8_t level) {
 }
 
 // Marquee: hold at the start, glide left, wrap round to the start again.
+static const uint32_t HOLD = 2600;
+static uint32_t scrollTravel(int w, uint8_t speed) {
+  static const int pxs[] = {18, 30, 48};
+  return (uint32_t)(w + GAP) * 1000 / pxs[speed >= 3 ? 1 : speed];   // 3 = off: one pass at normal pace
+}
 static int scrollOffset(int w, int avail, uint32_t t, uint8_t speed) {
   if (w <= avail) return 0;
-  static const int pxs[] = {18, 30, 48};
-  const uint32_t hold = 2600;
-  uint32_t travel = (uint32_t)(w + GAP) * 1000 / pxs[speed > 2 ? 2 : speed];
+  const uint32_t hold = HOLD;
+  uint32_t travel = scrollTravel(w, speed);
   uint32_t ph = t % (hold + travel);
   return ph < hold ? 0 : (int)((uint64_t)(ph - hold) * (w + GAP) / travel);
 }
@@ -52,6 +56,16 @@ static void line(const Font &f, int baseline, int y0, int y1, const Seg *seg, in
                  uint32_t t, uint8_t speed) {
   int w = 0;
   for (int i = 0; i < n; i++) w += gfx::textWidth(f, seg[i].s);
+  // Scroll off: one glide, then the start of the line stays, cut off with an ellipsis.
+  if (speed >= 3 && w > GFX_W && t >= HOLD + scrollTravel(w, speed)) {
+    const char *ell = "\xE2\x80\xA6";
+    int ew = gfx::textWidth(f, ell);
+    if (!ew) { ell = "..."; ew = gfx::textWidth(f, ell); }
+    int x = 0, clip = GFX_W - ew - 2;
+    for (int i = 0; i < n; i++) x += gfx::text(f, x, baseline, seg[i].s, seg[i].level, 0, clip);
+    gfx::text(f, clip + 1, baseline, ell, seg[0].level);
+    return;
+  }
   int off = scrollOffset(w, GFX_W, t, speed);
   for (int copy = 0; copy < (w > GFX_W ? 2 : 1); copy++) {
     int x = -off + copy * (w + GAP);
@@ -120,9 +134,14 @@ void clock(const Clock &c, uint32_t ms) {
   if (!news) return;
   static const int pxs[] = {18, 30, 48};
   int nw = gfx::textWidth(F_META, c.news) + GAP;
-  int off = (int)((uint64_t)ms * pxs[c.speed > 2 ? 2 : c.speed] / 1000 % nw);
+  int off = (int)((uint64_t)ms * pxs[c.speed >= 3 ? 1 : c.speed] / 1000 % nw);   // the ticker always glides
   for (int x = -off; x < GFX_W; x += nw) gfx::text(F_META, x, 61, c.news, 8);
   gfx::fadeEdges(0, GFX_W, 50, 64, 18, 18);
+}
+
+void miniClock(const char *time, int x, int y) {
+  gfx::clear();
+  gfx::text(F_META, x, y, time, 6);
 }
 
 static void qrBox(const char *payload) {

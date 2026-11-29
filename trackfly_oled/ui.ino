@@ -89,9 +89,11 @@ static bool playMode() {
 }
 
 static String metaLeft() {
-  String t = sourceName(cur.source);
-  if (!(cfg.show & SHOW_SOURCE)) t = "";
-  if ((cfg.show & SHOW_SOURCE) && cur.zone.length()) t += "  \xC2\xB7  " + cur.zone;
+  // Source, zone and place each on their own switch; what is off takes no room.
+  String t;
+  auto add = [&t](const String &p) { if (p.length()) t += (t.length() ? "  \xC2\xB7  " : "") + p; };
+  if (cfg.show & SHOW_SOURCE) add(sourceName(cur.source));
+  if (cfg.show & SHOW_ZONE) add(cur.zone);
   if (cfg.show & SHOW_POS) {
     // Playlist place beats album place; Roon only knows what is left in the queue.
     String pos;
@@ -101,7 +103,7 @@ static String metaLeft() {
       pos = cur.trackCount > 0 ? String(cur.trackNumber) + "/" + String(cur.trackCount) : "#" + String(cur.trackNumber);
     else if (cur.queueRemaining > 0)
       pos = String(cur.queueRemaining) + " left";
-    if (pos.length()) t += (t.length() ? "  \xC2\xB7  " : "") + pos;
+    add(pos);
   }
   if (cur.state == "paused") t += (t.length() ? "  \xC2\xB7  " : "") + String("paused");
   t.toUpperCase();
@@ -119,6 +121,16 @@ static void wander(int amp) {
   static const int8_t P[9][2] = {{0,0},{1,0},{1,1},{0,1},{-1,1},{-1,0},{-1,-1},{0,-1},{1,-1}};
   int i = (millis() / 180000) % 9;
   screens::setShift(P[i][0] * amp, P[i][1] * (amp > 1 ? amp / 2 : amp));
+}
+
+// The clock screen roams further: a new place every minute, up to 16 px sideways and
+// 6 px up or down (1 with the news ticker along the bottom), so the big digits never
+// sit on the same pixels for long. The order looks random but repeats every 16 minutes.
+static void roam(bool news) {
+  static const int8_t P[16][2] = {{0,0},{9,-4},{-14,3},{5,6},{-6,-6},{16,1},{-11,-2},{2,4},
+                                  {-16,5},{12,-5},{-3,2},{7,-1},{-9,6},{14,4},{-4,-3},{10,0}};
+  int i = (millis() / 60000) % 16;
+  screens::setShift(P[i][0], news ? (P[i][1] > 0 ? 1 : P[i][1] < 0 ? -1 : 0) : P[i][1]);
 }
 
 static void drawFrame() {
@@ -154,8 +166,17 @@ static void drawFrame() {
     v.speed = cfg.speed;
     v.volume = volShown;
     screens::nowPlaying(v, now);
+  } else if (cfg.miniClock && idleSince && now - idleSince > 2UL * 3600000UL && now - lastKeyAt > 600000) {
+    // Two hours without music: only the time, small, a new spot every 30 s.
+    screens::setShift(0, 0);
+    struct tm t;
+    char hm[8] = "--:--";
+    if (localNow(t)) strftime(hm, sizeof hm, "%H:%M", &t);
+    uint32_t k = now / 30000;
+    int x = (int)((k * 97) % 200) + 4, y = (int)((k * 37) % 44) + 14;
+    screens::miniClock(hm, x, y);
   } else {
-    wander(4);
+    roam(newsText.length() && wifiReady());
     struct tm t;
     char hm[8] = "--:--", date[24] = "";
     if (localNow(t)) {
@@ -256,7 +277,11 @@ void uiLoop() {
     if (peekUntil && millis() >= peekUntil) peekUntil = 0;
     if (manualOff) lit = false;
     if (lit != screenLit) { screenLit = lit; oledPower(lit); }
-    bool dim = night && cfg.nightMode == 0;
+    // Burn-in care: 10 minutes without music or a key press, the clock goes to the
+    // dimmest step; a key or a track brings the normal brightness back.
+    bool idleDim = !msgMode && !playing && idleSince && millis() - idleSince > 600000 &&
+                   millis() - lastKeyAt > 600000 && !(peekUntil && millis() < peekUntil);
+    bool dim = (night && cfg.nightMode == 0) || idleDim;
     if (dim != nightDim) { nightDim = dim; oledBrightness(dim ? 255 : cfg.bright); }
   }
   if (!screenLit) return;

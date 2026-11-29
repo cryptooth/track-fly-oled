@@ -26,6 +26,8 @@ struct Clock {
 
 void nowPlaying(const Now &n, uint32_t ms);
 void clock(const Clock &c, uint32_t ms);
+// Burn-in care after a long idle: just the time, small, somewhere on the screen.
+void miniClock(const char *time, int x, int y);
 // Title + up to two lines; with qr (a QR payload) the code sits on the right.
 void message(const char *title, const char *line1, const char *line2, const char *qr, uint32_t ms);
 void logo(uint32_t ms);

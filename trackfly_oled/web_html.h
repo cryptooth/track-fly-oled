@@ -103,12 +103,15 @@ static const char CONTROL_HTML[] PROGMEM = R"HTML(<!doctype html><html><head><me
 <label>Brightness</label><div class=seg id=bright></div>
 <label>Text scroll speed</label><div class=seg id=speed></div>
 <label>Show on screen</label>
-<label class=chk><input type=checkbox data-bit=2> Source and zone (top line)</label>
+<label class=chk><input type=checkbox data-bit=2> Source (top line)</label>
+<label class=chk><input type=checkbox data-bit=128> Roon zone (top line)</label>
 <label class=chk><input type=checkbox data-bit=64> Track position (3/12, playlist 14/52, tracks left)</label>
 <label class=chk><input type=checkbox data-bit=1> Album after the artist</label>
 <label class=chk><input type=checkbox data-bit=4> Progress dots</label>
 <label class=chk><input type=checkbox data-bit=8> Elapsed / total time</label>
 <label class=chk><input type=checkbox data-bit=32> Clock when nothing plays (off: the screen goes dark)</label>
+<label class=chk><input type=checkbox id=mini> After 2 hours with nothing playing, a small drifting clock instead (kinder to the OLED)</label>
+<p class=hint>Burn-in care: the clock moves a little every minute and dims after 10 minutes without music; a key or a track brings it back.</p>
 <label class=chk><input type=checkbox id=flip> Upside down (mounted the other way round)</label>
 <label class=chk><input type=checkbox id=night> Night mode</label>
 <div class=seg style="align-items:center;margin-top:8px"><input type=time id=nfrom style="flex:1;padding:9px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--tx);font:inherit"><span style="color:var(--dim)">&ndash;</span><input type=time id=nto style="flex:1;padding:9px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--tx);font:inherit"></div>
@@ -148,7 +151,7 @@ const $=i=>document.getElementById(i);let BR=3,SP=1,first=true;
 const m2t=m=>('0'+(m/60|0)).slice(-2)+':'+('0'+(m%60)).slice(-2);
 const t2m=s=>{const a=(s||'0:0').split(':');return (+a[0])*60+(+a[1]);};
 const BITS=[...document.querySelectorAll('[data-bit]')];
-['Slow','Normal','Fast'].forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{SP=i;seg();};$('speed').appendChild(b);});
+['Slow','Normal','Fast','Off'].forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{SP=i;seg();};$('speed').appendChild(b);});
 const TZ=[[-28800,'UTC-8'],[-18000,'UTC-5'],[-10800,'UTC-3'],[0,'UTC+0'],[3600,'UTC+1'],[7200,'UTC+2'],[10800,'UTC+3 Türkiye'],[14400,'UTC+4'],[19800,'UTC+5:30'],[28800,'UTC+8'],[32400,'UTC+9'],[36000,'UTC+10']];
 TZ.forEach(([s,l])=>{const o=new Option(l,s);$('tz').add(o);});
 ['Low','Medium','High','Max'].forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{BR=i;seg();};$('bright').appendChild(b);});
@@ -163,7 +166,7 @@ async function poll(){
   $('wifi').textContent=j.ssid+' · '+j.rssi+' dBm';$('addr').textContent=j.ip;
   $('upd').textContent=j.updStatus||'';const nw=j.latest&&j.latest!=j.fw&&/available/.test(j.updStatus);$('updnow').style.display=nw?'':'none';if(nw)$('updnow').textContent='Install '+j.latest;
   if(first){first=false;$('newson').checked=j.newsOn;$('newsurl').value=j.newsUrl||'';$('newsn').value=String(j.newsN||10);if(![...$('newsn').options].some(o=>o.selected))$('newsn').add(new Option(j.newsN,j.newsN,true,true));
-   $('feed').value=j.feed;$('name').value=j.name;$('flip').checked=j.flip;$('autoupd').checked=j.autoUpdate;$('night').checked=j.night;$('nfrom').value=m2t(j.nightFrom);$('nto').value=m2t(j.nightTo);$('nmode').value=j.nightMode;
+   $('feed').value=j.feed;$('name').value=j.name;$('flip').checked=j.flip;$('autoupd').checked=j.autoUpdate;$('night').checked=j.night;$('nfrom').value=m2t(j.nightFrom);$('nto').value=m2t(j.nightTo);$('nmode').value=j.nightMode;$('mini').checked=j.miniClock;
    $('tz').value=j.tz;BR=j.bright;SP=j.speed;seg();
    BITS.forEach(c=>c.checked=(j.show&+c.dataset.bit)!=0);
    const s=$('follow');s.add(new Option('Auto (whatever is playing)','|'));
@@ -177,7 +180,7 @@ async function poll(){
 async function save(){
  const fv=$('follow').value.split('|');
  const b=new URLSearchParams({feed:$('feed').value,source:fv[0],zone:fv.slice(1).join('|'),
-  bright:BR,speed:SP,show:BITS.reduce((m,c)=>c.checked?m|+c.dataset.bit:m,0xFF80),flip:$('flip').checked?1:0,autoUpdate:$('autoupd').checked?1:0,night:$('night').checked?1:0,nightFrom:t2m($('nfrom').value),nightTo:t2m($('nto').value),nightMode:$('nmode').value,tz:$('tz').value,name:$('name').value,newsOn:$('newson').checked?1:0,newsUrl:$('newsurl').value,newsN:$('newsn').value});
+  bright:BR,speed:SP,show:BITS.reduce((m,c)=>c.checked?m|+c.dataset.bit:m,0xFF00),flip:$('flip').checked?1:0,autoUpdate:$('autoupd').checked?1:0,night:$('night').checked?1:0,nightFrom:t2m($('nfrom').value),nightTo:t2m($('nto').value),nightMode:$('nmode').value,tz:$('tz').value,name:$('name').value,newsOn:$('newson').checked?1:0,newsUrl:$('newsurl').value,newsN:$('newsn').value,miniClock:$('mini').checked?1:0});
  if($('wpass').value)b.append('wpass',$('wpass').value);
  if($('nopass').checked)b.append('nopass','1');
  $('st').textContent='Saving…';

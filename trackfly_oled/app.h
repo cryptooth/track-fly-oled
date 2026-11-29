@@ -16,20 +16,22 @@ struct Settings {
   uint16_t nightFrom = 23 * 60;     // minutes after midnight
   uint16_t nightTo   = 7 * 60;
   uint8_t nightMode  = 0;           // 0 dim to the lowest step, 1 screen off
-  uint8_t speed  = 1;               // text scroll: 0 slow, 1 normal, 2 fast
+  uint8_t speed  = 1;               // text scroll: 0 slow, 1 normal, 2 fast, 3 off (glide once, then …)
   uint16_t show  = 0xFFFF;          // SHOW_* bits: what the screen shows
   bool newsOn    = false;           // headlines along the bottom of the clock screen
   String newsUrl = "";              // RSS / Atom feed, read by Track Fly (/news)
   uint8_t newsN  = 10;              // how many headlines
   bool autoUpdate = true;           // install new firmware from trackfly.stream by itself
+  bool miniClock = false;           // after 2 h with nothing playing: a small drifting clock (burn-in)
 };
 
 #define SHOW_ALBUM   0x01   // album after the artist
-#define SHOW_SOURCE  0x02   // source / zone in the top line
+#define SHOW_SOURCE  0x02   // source name in the top line
 #define SHOW_DOTS    0x04   // dot progress row
 #define SHOW_TIME    0x08   // elapsed / total time
 #define SHOW_CLOCK   0x20   // clock when idle; off = screen goes dark when nothing plays
 #define SHOW_POS     0x40   // place on the album / in the playlist, in the top line
+#define SHOW_ZONE    0x80   // Roon zone in the top line
 
 // ---------- One reading of the /now feed ----------
 struct NowPlaying {

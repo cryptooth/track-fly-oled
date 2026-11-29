@@ -17,7 +17,7 @@
  *        1.9 MB app slots for OTA)
  */
 
-#define FW_VERSION "0.3.2"
+#define FW_VERSION "0.3.4"
 
 #include <Arduino.h>
 #include <Preferences.h>
@@ -63,6 +63,7 @@ void settingsLoad() {
   cfg.speed   = prefs.getUChar("speed", cfg.speed);
   cfg.show    = prefs.getUShort("show", cfg.show);
   cfg.newsOn  = prefs.getBool("newson", cfg.newsOn);
+  cfg.miniClock = prefs.getBool("mini", cfg.miniClock);
   cfg.newsUrl = prefs.getString("newsurl", cfg.newsUrl);
   cfg.newsN   = constrain(prefs.getUChar("newsn", cfg.newsN), 1, 30);
   cfg.autoUpdate = prefs.getBool("autoupd", cfg.autoUpdate);
@@ -87,6 +88,7 @@ void settingsSave() {
   prefs.putUChar("speed", cfg.speed);
   prefs.putUShort("show", cfg.show);
   prefs.putBool("newson", cfg.newsOn);
+  prefs.putBool("mini", cfg.miniClock);
   prefs.putString("newsurl", cfg.newsUrl);
   prefs.putUChar("newsn", cfg.newsN);
   prefs.putBool("autoupd", cfg.autoUpdate);
