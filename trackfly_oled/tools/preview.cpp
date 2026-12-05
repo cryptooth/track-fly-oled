@@ -60,6 +60,7 @@ int main() {
   n.metaR = "2:41 / 5:34";
   n.progress = 161.0f / 334;
   screens::nowPlaying(n, 0); save("1-playing");
+  n.battery = 72; screens::nowPlaying(n, 0); save("1b-battery"); n.battery = -1;
 
   n.playing = false;
   screens::nowPlaying(n, 0); save("2-paused");
@@ -83,6 +84,7 @@ int main() {
 
   screens::Clock c; c.time = "21:08"; c.date = "TUE 17 NOV"; c.note = "ROON \xC2\xB7 DAC";
   screens::clock(c, 0); save("6-clock");
+  c.battery = 35; screens::clock(c, 0); save("6c-clock-battery"); c.battery = -1;
   c.news = "Ukrayna Devlet Ba\xC5\x9Fkan\xC4\xB1 Zelenskiy\xE2\x80\x99" "den \xE2\x80\x98NATO\xE2\x80\x99 a\xC3\xA7\xC4\xB1klamas\xC4\xB1   \xE2\x80\xA2   Galatasaray farkl\xC4\xB1, T\xC3\xBCrkiye'nin en iyi tak\xC4\xB1m\xC4\xB1";
   screens::clock(c, 9000); save("6b-clock-news");
 

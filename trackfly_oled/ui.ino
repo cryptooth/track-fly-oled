@@ -165,6 +165,7 @@ static void drawFrame() {
     v.since = trackSince;
     v.speed = cfg.speed;
     v.volume = volShown;
+    v.battery = (cfg.show & SHOW_BATTERY) ? batPct() : -1;
     screens::nowPlaying(v, now);
   } else if (cfg.miniClock && idleSince && now - idleSince > 2UL * 3600000UL && now - lastKeyAt > 600000) {
     // Two hours without music: only the time, small, a new spot every 30 s.
@@ -192,6 +193,7 @@ static void drawFrame() {
     c.time = hm; c.date = date; c.note = note.c_str();
     c.news = wifiReady() ? newsText.c_str() : "";
     c.speed = cfg.speed;
+    c.battery = (cfg.show & SHOW_BATTERY) ? batPct() : -1;
     screens::clock(c, now);
   }
   if (toastUntil) {
@@ -241,6 +243,7 @@ static void drawInfo() {
     l2 = wifiReady() ? (cur.reachable ? "Track Fly " + feedBase().substring(7) : String("Track Fly not found")) : String("No WiFi");
   }
   l3 = WiFi.localIP().toString() + " \xC2\xB7 v" FW_VERSION;
+  if (batPct() >= 0) l3 += " \xC2\xB7 BAT " + String(batPct()) + "% " + String(batV(), 2) + "V";
   screens::info(title.c_str(), l1.c_str(), l2.c_str(), l3.c_str());
 }
 

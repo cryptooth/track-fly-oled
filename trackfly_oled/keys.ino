@@ -1,12 +1,7 @@
-// 1x4 membrane keypad, common to GND (internal pull-ups). Each key is read on two pins,
-// whichever is wired:
-//   key 1  GPIO0 or GPIO8      (the carrier board uses 8, 9, 10, 20; the hand-wired
-//   key 2  GPIO1 or GPIO9       build 0, 1, 3 or 10, 20)
-//   key 3  GPIO10 or GPIO3
-//   key 4  GPIO20
-// GPIO9 is also the SuperMini's BOOT button (so BOOT is play / pause), and GPIO8 its
-// LED, which lights while key 1 is held. Holding key 2 while powering up enters the
-// USB bootloader. A battery divider needs GPIO3 free. GPIO21 is the serial log.
+// 1x4 membrane keypad, common wire to GND, internal pull-ups. Hand-wired: keys on GPIO8,
+// GPIO9, GPIO10, GPIO20 (GPIO9 is also the BOOT button, so BOOT is play / pause; GPIO8 is
+// the LED, lit while key 1 is held; key 2 held at power-up enters the USB bootloader).
+// Single-sided board (cfg.board 1): keys on GPIO1, GPIO2, GPIO3, GPIO4.
 //
 //            short                       long (0.6 s)
 //   key 1    previous                    volume down (repeats while held)
@@ -21,8 +16,8 @@
 
 extern Settings cfg;
 
-static const uint8_t KEY_PIN[4] = {0, 1, 10, 20};
-static const int8_t KEY_ALT[4] = {8, 9, 3, -1};
+static uint8_t KEY_PIN[4] = {8, 9, 10, 20};
+static const int8_t KEY_ALT[4] = {-1, -1, -1, -1};   // a second pin per key, if ever needed
 static const uint32_t DEBOUNCE = 25, LONG_MS = 600, REPEAT_MS = 180;
 
 struct Key {
@@ -41,6 +36,7 @@ static uint32_t volSentAt = 0;
 static bool volDirty = false;
 
 void keysBegin() {
+  if (cfg.board == 1) { KEY_PIN[0] = 1; KEY_PIN[1] = 2; KEY_PIN[2] = 3; KEY_PIN[3] = 4; }
   for (int i = 0; i < 4; i++) {
     pinMode(KEY_PIN[i], INPUT_PULLUP);
     if (KEY_ALT[i] >= 0) pinMode(KEY_ALT[i], INPUT_PULLUP);

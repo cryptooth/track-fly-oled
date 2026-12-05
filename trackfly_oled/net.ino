@@ -74,9 +74,11 @@ static void onConnected() {
   showMainAt = millis() + 4000;
   feedKick();
   Serial.println("WiFi OK " + ip);
+  bleConnected();                  // set up over Bluetooth: tell the Mac, then restart without it
 }
 
 static void startSetupPortal(const char *why) {
+  if (bleNeedRestart(why)) return;   // Bluetooth memory was given back at boot
   netMode = NET_AP;
   WiFi.disconnect(false);          // drop the home network while the portal is open
   WiFi.mode(WIFI_AP_STA);
@@ -87,6 +89,8 @@ static void startSetupPortal(const char *why) {
   String qr = String("WIFI:T:WPA;S:") + apSsid + ";P:" AP_PASS ";;";
   uiMessage(why, l1.c_str(), l2.c_str(), qr.c_str());
   Serial.printf("Setup portal %s\n", apSsid);
+  mem("setup portal");
+  bleSetupPortal();                // and the same over Bluetooth, for Track Fly on a Mac
 }
 
 // ---------------- Web handlers ----------------
@@ -149,6 +153,8 @@ static void handleState() {
   Target tg[12]; int tc = feedTargets(tg, 12);
   JsonDocument doc;
   doc["fw"] = FW_VERSION;
+  doc["bat"] = batPct();
+  doc["volts"] = batV();
   doc["uptime"] = millis() / 1000;
   doc["time"] = (uint32_t)time(nullptr);
   doc["name"] = cfg.name;
@@ -174,6 +180,7 @@ static void handleState() {
   doc["newsStatus"] = newsStatus();
   doc["show"] = cfg.show;
   doc["autoUpdate"] = cfg.autoUpdate;
+  doc["board"] = cfg.board;
   doc["latest"] = updateLatest();
   doc["updStatus"] = updateStatus();
   doc["hasPass"] = cfg.webPass.length() > 0;
@@ -227,10 +234,13 @@ static void handleSettings() {
   if (server.hasArg("autoUpdate")) cfg.autoUpdate = server.arg("autoUpdate") == "1";
   if (server.hasArg("wpass") && server.arg("wpass").length()) cfg.webPass = server.arg("wpass");
   if (server.hasArg("nopass")) cfg.webPass = "";
+  bool rewire = server.hasArg("board") && (uint8_t)constrain(server.arg("board").toInt(), 0, 1) != cfg.board;
+  if (rewire) cfg.board = constrain(server.arg("board").toInt(), 0, 1);
   settingsSave();
   uiApplySettings();
   feedKick();
   server.send(200, "text/plain", "OK");
+  if (rewire) { delay(400); ESP.restart(); }   // the pins are set at start
 }
 
 static void handleUpdateCheck() {
@@ -348,17 +358,21 @@ void netBegin() {
   server.onNotFound(handleNotFound);
   server.begin();
 
-  if (savedSsid.length()) beginConnect();
-  else startSetupPortal("Setup");
+  if (!savedSsid.length()) startSetupPortal("Setup");
+  else if (bleBootSetup() == 2) startSetupPortal(("No " + savedSsid).c_str());   // restarted for it
+  else if (bleBootSetup() == 1) startSetupPortal("Setup");
+  else beginConnect();
 }
 
 void netLoop() {
   server.handleClient();
+  bleLoop();
   switch (netMode) {
     case NET_CONNECTING:
       if (WiFi.status() == WL_CONNECTED) onConnected();
       else if (millis() - connectStart > CONNECT_TIMEOUT_MS) {
         String why = "No " + savedSsid;
+        bleNoteJoinFail(savedSsid);
         startSetupPortal(why.c_str());
       }
       break;

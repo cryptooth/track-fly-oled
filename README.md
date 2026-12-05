@@ -29,34 +29,41 @@ The pictures are rendered by the firmware's own drawing code (`tools/preview.sh`
 - **Finds the Mac by itself:** if the Mac's address changes, it looks for Track Fly on the network (`_trackfly._tcp`).
 - **Updates itself:** it checks [trackfly.stream/firmware/oled](https://trackfly.stream/firmware/oled/) once a day and installs a newer version while nothing plays (SHA-256 checked, can be turned off). Track Fly 1.8+ also lists it under Settings › Displays.
 - **Optional keypad:** previous, play/pause, next and track details; hold for volume, the next Roon zone and brightness.
-- **Set up from your phone** with a QR code. No app, no cloud, no account.
+- **Set up from your phone** with a QR code, or over Bluetooth from Track Fly for Mac. No cloud, no account.
 
 ## Hardware
 
 - ESP32-C3 SuperMini (USB-C). Other ESP32-C3 boards work too; change the pins in `oled.ino`.
 - 3.12" 256×64 OLED with an SSD1322 driver (the common blue-board module).
-- Optional: a 1×4 membrane keypad.
-- Optional: the SuperMini's expansion board with a battery socket and charger.
+- Optional: four keys (a 1×4 membrane keypad or MX switches).
+- Optional: an 18650 cell with a charger board and a 100k/100k divider for the battery level.
 
 ### Wiring
 
-The module's resistors choose the bus. With **R19 and R21 fitted** it is in 4-wire SPI mode (the usual setting for SPI), which needs the D/C line:
+Two pin maps; choose one on the device's web page (**Wiring**) or with the serial command `board 0` / `board 1` (115200 baud).
 
-| OLED | ESP32-C3 |
-|---|---|
-| GND (VSS) | GND |
-| VCC | 3V3 |
-| CLK (SCLK / D0) | GPIO4 |
-| DIN (SDIN / D1) | GPIO6 |
-| D/C | GPIO5 |
-| RES | GPIO2 |
-| CS | GPIO7 |
+> **Wiring changed in 0.5.1.** A new device now starts with the **adapter board** pins (the single-sided board
+> used in the Track Fly OLED desk case). A device that already had settings keeps its pins when it updates.
+> If you wired one by hand and install 0.5.1 or later fresh over USB, the screen stays dark: join its
+> `TRACK-FLY-XXXX` WiFi (password `trackfly`), open 192.168.4.1 and set **Wiring** to *Hand-wired*,
+> or type `board 0` in the serial console.
 
-Leave D2–D7 unconnected. With **R19 and R20** fitted the module is in 3-wire SPI mode (no D/C): set `OLED_DC` to `-1` in `oled.ino` and leave D/C unconnected. Never tie D/C to GND while the firmware drives it.
+| OLED / part | Adapter board (`board 1`, default) | Hand-wired (`board 0`) |
+|---|---|---|
+| GND (VSS) / VCC | GND / 3V3 | GND / 3V3 |
+| CLK (SCLK / D0) | GPIO5 | GPIO4 |
+| DIN (SDIN / D1) | GPIO6 | GPIO6 |
+| D/C | GPIO7 | GPIO5 |
+| RES | GPIO21 | GPIO2 |
+| CS | GPIO20 | GPIO7 |
+| Keys 1–4 (to GND) | GPIO1, 2, 3, 4 | GPIO8, 9, 10, 20 |
+| Battery (100k/100k divider from the cell) | GPIO0 | GPIO1 |
 
-### Keypad (optional)
+The module must be in 4-wire SPI mode (**R19 and R21 fitted**, the usual setting). Leave D2–D7 unconnected. Never tie D/C to GND while the firmware drives it. Do not hold key 2 while switching on (GPIO2 and GPIO9 are strapping pins).
 
-A 1×4 membrane keypad: the common wire to GND, keys 1–4 to GPIO0, GPIO1, GPIO10 and GPIO20 (the firmware turns on the internal pull-ups). Each key is also read on a second pin, whichever is wired: key 1 on GPIO8, key 2 on GPIO9 (the BOOT button, so BOOT doubles as play / pause), key 3 on GPIO3. Keep GPIO3 free if you plan to measure a battery there.
+### Keys (optional)
+
+Four keys to GND (the firmware turns on the internal pull-ups): a 1×4 membrane keypad or mechanical switches. The battery level shows at the top right when a divider is fitted.
 
 | Key | Short press | Long press (0.6 s) |
 |---|---|---|

@@ -22,6 +22,7 @@ struct Settings {
   String newsUrl = "";              // RSS / Atom feed, read by Track Fly (/news)
   uint8_t newsN  = 10;              // how many headlines
   bool autoUpdate = true;           // install new firmware from trackfly.stream by itself
+  uint8_t board  = 1;               // wiring: 0 hand-wired, 1 single-sided carrier board (default, oled.ino)
   bool miniClock = false;           // after 2 h with nothing playing: a small drifting clock (burn-in)
 };
 
@@ -29,6 +30,7 @@ struct Settings {
 #define SHOW_SOURCE  0x02   // source name in the top line
 #define SHOW_DOTS    0x04   // dot progress row
 #define SHOW_TIME    0x08   // elapsed / total time
+#define SHOW_BATTERY 0x10   // battery level, top right (when a battery is wired to GPIO1)
 #define SHOW_CLOCK   0x20   // clock when idle; off = screen goes dark when nothing plays
 #define SHOW_POS     0x40   // place on the album / in the playlist, in the top line
 #define SHOW_ZONE    0x80   // Roon zone in the top line
@@ -63,6 +65,16 @@ String feedBase();
 void netSaveWifi(const String &ssid, const String &pass);
 bool netInSetup();
 void netStartSetup();            // open the setup portal now (key combo)
+// ---------- ble.ino (Bluetooth setup, only while the setup portal is open) ----------
+void mem(const char *where);       // serial log: free heap, largest block, minimum
+bool bleActive();
+void bleBoot(bool haveWifi);       // start of setup(): frees Bluetooth memory when not needed
+uint8_t bleBootSetup();
+bool bleNeedRestart(const char *why);
+void bleSetupPortal();
+void bleConnected();
+void bleNoteJoinFail(const String &ssid);
+void bleLoop();
 
 // ---------- feed.ino ----------
 void feedBegin();
@@ -81,6 +93,10 @@ void feedControl(const char *action, int value = -1);
 
 // ---------- keys.ino (1x4 membrane keypad: GPIO0, 1, 10, 20 to GND) ----------
 void keysBegin();
+void batBegin();
+void batLoop();
+int batPct();                   // 0..100, -1 = no battery
+float batV();
 void keysLoop();
 
 // ---------- update.ino ----------

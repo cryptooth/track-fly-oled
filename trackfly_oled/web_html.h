@@ -109,6 +109,7 @@ static const char CONTROL_HTML[] PROGMEM = R"HTML(<!doctype html><html><head><me
 <label class=chk><input type=checkbox data-bit=1> Album after the artist</label>
 <label class=chk><input type=checkbox data-bit=4> Progress dots</label>
 <label class=chk><input type=checkbox data-bit=8> Elapsed / total time</label>
+<label class=chk><input type=checkbox data-bit=16> Battery level, top right (needs the battery divider)</label>
 <label class=chk><input type=checkbox data-bit=32> Clock when nothing plays (off: the screen goes dark)</label>
 <label class=chk><input type=checkbox id=mini> After 2 hours with nothing playing, a small drifting clock instead (kinder to the OLED)</label>
 <p class=hint>Burn-in care: the clock moves a little every minute and dims after 10 minutes without music; a key or a track brings it back.</p>
@@ -128,6 +129,7 @@ static const char CONTROL_HTML[] PROGMEM = R"HTML(<!doctype html><html><head><me
 </section>
 
 <section><h2>Device</h2>
+<label>Wiring</label><select id=board onchange="if(confirm('Change the wiring? The device restarts.'))fetch('/api/settings',{method:'POST',body:new URLSearchParams({board:this.value})});else this.value=this.dataset.v"><option value=0>Hand-wired (CLK 4, DIN 6, CS 7, RES 2, DC 5; keys 8, 9, 10, 20; battery GPIO1)</option><option value=1>Single-sided board (CLK 5, DIN 6, CS 20, RES 21, DC 7; keys 1-4; battery GPIO0)</option></select>
 <label>Name (opens as name.local)</label><input type=text id=name maxlength=31>
 <label>New web password (blank keeps the current one, user is admin)</label><input type=password id=wpass maxlength=31>
 <label class=chk><input type=checkbox id=nopass> Remove the password</label>
@@ -159,14 +161,14 @@ function seg(){[...$('bright').children].forEach((b,i)=>b.classList.toggle('on',
 const ST={playing:'playing',paused:'paused',stopped:'stopped',not_running:'player closed'};
 async function poll(){
  try{const j=await (await fetch('/api/state')).json();
-  $('sub').textContent='v'+j.fw+' · '+j.name+'.local';$('fw').textContent=j.fw;
+  $('sub').textContent='v'+j.fw+' · '+j.name+'.local'+(j.bat>=0?' · battery '+j.bat+' % ('+j.volts.toFixed(2)+' V)':'');$('fw').textContent=j.fw;
   $('newsst').textContent=j.newsOn?(j.newsStatus||''):'';
   const n=j.now;$('nst').textContent=n.reachable?(ST[n.state]||n.state||'–')+(n.source?' · '+n.source:'')+(n.zone?' · '+n.zone:''):'Track Fly not reachable';
   $('ntt').textContent=n.title||n.text||' ';$('nar').textContent=n.artist||'';
   $('wifi').textContent=j.ssid+' · '+j.rssi+' dBm';$('addr').textContent=j.ip;
   $('upd').textContent=j.updStatus||'';const nw=j.latest&&j.latest!=j.fw&&/available/.test(j.updStatus);$('updnow').style.display=nw?'':'none';if(nw)$('updnow').textContent='Install '+j.latest;
   if(first){first=false;$('newson').checked=j.newsOn;$('newsurl').value=j.newsUrl||'';$('newsn').value=String(j.newsN||10);if(![...$('newsn').options].some(o=>o.selected))$('newsn').add(new Option(j.newsN,j.newsN,true,true));
-   $('feed').value=j.feed;$('name').value=j.name;$('flip').checked=j.flip;$('autoupd').checked=j.autoUpdate;$('night').checked=j.night;$('nfrom').value=m2t(j.nightFrom);$('nto').value=m2t(j.nightTo);$('nmode').value=j.nightMode;$('mini').checked=j.miniClock;
+   $('feed').value=j.feed;$('name').value=j.name;$('flip').checked=j.flip;$('autoupd').checked=j.autoUpdate;$('board').value=String(j.board||0);$('board').dataset.v=String(j.board||0);$('night').checked=j.night;$('nfrom').value=m2t(j.nightFrom);$('nto').value=m2t(j.nightTo);$('nmode').value=j.nightMode;$('mini').checked=j.miniClock;
    $('tz').value=j.tz;BR=j.bright;SP=j.speed;seg();
    BITS.forEach(c=>c.checked=(j.show&+c.dataset.bit)!=0);
    const s=$('follow');s.add(new Option('Auto (whatever is playing)','|'));

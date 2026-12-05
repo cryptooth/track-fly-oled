@@ -1,7 +1,6 @@
 // SSD1322 256x64 OLED over SPI.
-//   CLK GPIO4   DIN GPIO6   CS GPIO7   RST GPIO2   DC GPIO5
 // The module's resistors pick the bus: R19 + R21 fitted = 4-wire SPI (with a D/C line),
-// R19 + R20 = 3-wire SPI (no D/C: every byte becomes a 9-bit word). Set OLED_DC to -1
+// R19 + R20 = 3-wire SPI (no D/C: every byte becomes a 9-bit word). Set OLED_3WIRE to 1
 // for a 3-wire module.
 //
 // The frame is sent whole (8192 bytes, about 8 ms at 8 MHz). An unchanged frame is not
@@ -10,11 +9,16 @@
 #include <rom/crc.h>
 #include "gfx.h"
 
-#define OLED_CLK 4
-#define OLED_DIN 6
-#define OLED_CS  7
-#define OLED_RST 2
-#define OLED_DC  5               // -1 = 3-wire module
+// Pins depend on the wiring (Settings > Wiring, cfg.board):
+//   0 hand-wired:              CLK 4, DIN 6, CS 7,  RES 2, DC 5
+//   1 single-sided board:      CLK 5, DIN 6, CS 20, RES 21, DC 7  (hardware/trackfly_oled_pcb)
+static uint8_t pinClk = 4, pinDin = 6, pinCs = 7, pinRst = 2, pinDc = 5;
+#define OLED_CLK pinClk
+#define OLED_DIN pinDin
+#define OLED_CS  pinCs
+#define OLED_RST pinRst
+#define OLED_DC  pinDc
+#define OLED_3WIRE 0
 #define OLED_HZ  8000000
 #define COL0     0x1C            // the panel's 256 columns start at RAM column 28
 
@@ -22,7 +26,7 @@ static SPISettings oledSpi(OLED_HZ, MSBFIRST, SPI_MODE0);
 static uint32_t lastCrc = 0;
 static bool oledOn = true;
 
-#if OLED_DC >= 0
+#if !OLED_3WIRE
 // ---- 4-wire: D/C low = command, high = data ----
 static void sendBytes(const uint8_t *d, size_t n, bool data) {
   digitalWrite(OLED_DC, data ? HIGH : LOW);
@@ -85,9 +89,10 @@ void oledFlip(bool flip) {
 }
 
 void oledBegin() {
+  if (cfg.board == 1) { pinClk = 5; pinDin = 6; pinCs = 20; pinRst = 21; pinDc = 7; }
   pinMode(OLED_CS, OUTPUT);
   digitalWrite(OLED_CS, HIGH);
-#if OLED_DC >= 0
+#if !OLED_3WIRE
   pinMode(OLED_DC, OUTPUT);
 #endif
   pinMode(OLED_RST, OUTPUT);

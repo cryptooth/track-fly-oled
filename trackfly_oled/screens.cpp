@@ -99,13 +99,28 @@ static void dotRow(const Now &n, uint32_t ms) {
   }
 }
 
+// Battery: a small cell 11x6 px with its nub, filled to the level; below 10 % it blinks.
+// Returns the width it takes (0 when there is no battery).
+static int battery(int right, int top, int pct, uint32_t ms, uint8_t level) {
+  if (pct < 0) return 0;
+  int x = right - 13;
+  if (pct < 10 && (ms / 600) % 2) return 16;
+  for (int i = 0; i < 11; i++) { gfx::pixel(x + i, top, level); gfx::pixel(x + i, top + 5, level); }
+  for (int j = 1; j < 5; j++) { gfx::pixel(x, top + j, level); gfx::pixel(x + 10, top + j, level); }
+  gfx::fill(x + 11, top + 2, 2, 2, level);
+  int w = (pct * 9 + 50) / 100;
+  if (w > 0) gfx::fill(x + 1, top + 1, w, 4, level);
+  return 16;
+}
+
 void nowPlaying(const Now &n, uint32_t ms) {
   gfx::clear();
   uint8_t dim = n.playing ? 0 : 1;
   // meta line
+  int bw = battery(GFX_W, 3, n.battery, ms, dim ? 4 : 6);
   int wR = gfx::textWidth(F_META, n.metaR);
-  gfx::text(F_META, GFX_W - wR, 9, n.metaR, dim ? 4 : 6);
-  gfx::text(F_META, 0, 9, n.metaL, dim ? 4 : 6, 0, GFX_W - wR - 12);
+  gfx::text(F_META, GFX_W - bw - wR, 9, n.metaR, dim ? 4 : 6);
+  gfx::text(F_META, 0, 9, n.metaL, dim ? 4 : 6, 0, GFX_W - bw - wR - 12);
 
   uint32_t t = ms - n.since;
   Seg title[] = {{n.title, (uint8_t)(dim ? 9 : 15)}};
@@ -123,6 +138,7 @@ void nowPlaying(const Now &n, uint32_t ms) {
 // With headlines the clock moves up and they glide along the bottom without a pause.
 void clock(const Clock &c, uint32_t ms) {
   gfx::clear();
+  battery(GFX_W - 2, 2, c.battery, ms, 5);
   bool news = c.news && *c.news;
   int w = gfx::textWidth(F_CLOCK, c.time);
   gfx::text(F_CLOCK, (GFX_W - w) / 2, news ? 31 : 38, c.time, 11);

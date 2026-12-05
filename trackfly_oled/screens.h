@@ -15,6 +15,7 @@ struct Now {
   uint32_t since = 0;           // ms when this track appeared (scrolling starts from here)
   uint8_t speed = 1;            // scroll speed 0 slow, 1 normal, 2 fast
   int volume = -1;              // 0..100: the dot row shows the volume instead of progress
+  int battery = -1;             // 0..100: battery at the top right, -1 = none
 };
 
 struct Clock {
@@ -22,6 +23,7 @@ struct Clock {
   bool seconds = false;         // colon blink phase
   const char *news = "";        // headlines gliding along the bottom ("" = none)
   uint8_t speed = 1;            // their pace: 0 slow, 1 normal, 2 fast
+  int battery = -1;             // 0..100: battery at the top right, -1 = none
 };
 
 void nowPlaying(const Now &n, uint32_t ms);

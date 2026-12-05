@@ -7,7 +7,8 @@
  * volume, zone and brightness; everything else is on the device's web page.
  *
  *  - First boot: the device opens its own WiFi "TRACK-FLY-XXXX" (password trackfly)
- *    and shows a QR code. Join it, pick the home network, done.
+ *    and shows a QR code. Join it, pick the home network, done. Or let Track Fly on
+ *    a Mac set it up over Bluetooth (ble.ino, only while the setup portal is open).
  *  - Then open http://track-fly-xxxx.local (or the IP) for settings.
  *  - New firmware: the device checks trackfly.stream/firmware/oled/latest.json once a
  *    day and installs a newer version while nothing plays (can be turned off). A .bin
@@ -17,7 +18,7 @@
  *        1.9 MB app slots for OTA)
  */
 
-#define FW_VERSION "0.3.4"
+#define FW_VERSION "0.5.1"
 
 #include <Arduino.h>
 #include <Preferences.h>
@@ -67,6 +68,10 @@ void settingsLoad() {
   cfg.newsUrl = prefs.getString("newsurl", cfg.newsUrl);
   cfg.newsN   = constrain(prefs.getUChar("newsn", cfg.newsN), 1, 30);
   cfg.autoUpdate = prefs.getBool("autoupd", cfg.autoUpdate);
+  // Wiring: 0.5.1+ defaults to the single-sided board (the one in the case). A device that
+  // already had settings before "board" existed (0.3.x, hand-wired) keeps the hand-wired pins.
+  if (prefs.isKey("board")) cfg.board = min<uint8_t>(prefs.getUChar("board", 1), 1);
+  else cfg.board = prefs.isKey("feed") ? 0 : 1;
   prefs.end();
   if (cfg.bright > 3) cfg.bright = 3;
 }
@@ -92,10 +97,12 @@ void settingsSave() {
   prefs.putString("newsurl", cfg.newsUrl);
   prefs.putUChar("newsn", cfg.newsN);
   prefs.putBool("autoupd", cfg.autoUpdate);
+  prefs.putUChar("board", cfg.board);
   prefs.end();
 }
 
-// Debug over USB serial:  "wifi <ssid> <password>"  saves a network like the setup page does
+// Debug over USB serial:  "wifi <ssid> <password>"  saves a network like the setup page does,
+//                         "board 0|1"  sets the wiring (hand-wired / single-sided board)
 void serialCommands() {
   static String line;
   while (Serial.available()) {
@@ -107,6 +114,12 @@ void serialCommands() {
       netSaveWifi(sp < 0 ? rest : rest.substring(0, sp), sp < 0 ? "" : rest.substring(sp + 1));
     } else if (line == "update") {
       updateCheckNow();
+    } else if (line.startsWith("board ")) {      // wiring: "board 0" hand-wired, "board 1" single-sided board
+      cfg.board = constrain(line.substring(6).toInt(), 0, 1);
+      settingsSave();
+      Serial.printf("board %d saved, restarting\n", cfg.board);
+      delay(300);
+      ESP.restart();
     }
     line = "";
   }
@@ -115,6 +128,9 @@ void serialCommands() {
 void setup() {
   Serial.begin(115200);
   Serial.printf("\nTrack Fly OLED v%s, reset reason %d\n", FW_VERSION, (int)esp_reset_reason());
+  prefs.begin("wifi", true);
+  bleBoot(prefs.getString("ssid", "").length() > 0);
+  prefs.end();
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);      // network stack first: the web server needs it
   settingsLoad();
@@ -124,7 +140,9 @@ void setup() {
   uiBootLogo();
   updateBegin();
   keysBegin();
+  batBegin();
   feedBegin();               // background task, waits for WiFi
+  mem("boot");
   netBegin();                // connects or opens the setup portal
 }
 
@@ -141,6 +159,7 @@ void loop() {
   serialCommands();
   netLoop();
   keysLoop();
+  batLoop();
   uiLoop();
   delay(2);
 }
