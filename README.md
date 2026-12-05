@@ -38,6 +38,9 @@ The pictures are rendered by the firmware's own drawing code (`tools/preview.sh`
 - Optional: four keys (a 1×4 membrane keypad or MX switches).
 - Optional: an 18650 cell with a charger board and a 100k/100k divider for the battery level.
 
+**Desk case:** a 3D-printable case with four MX keys, an 18650 cell and a single-sided adapter board is in
+[`case/`](case/) (STL files, CAD scripts, board artwork, user manual; [CC BY-NC 4.0](case/LICENSE), not for sale).
+
 ### Wiring
 
 Two pin maps; choose one on the device's web page (**Wiring**) or with the serial command `board 0` / `board 1` (115200 baud).

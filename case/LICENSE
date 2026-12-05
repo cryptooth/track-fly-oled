@@ -1,0 +1,14 @@
+Track Fly OLED desk case and adapter board
+Copyright (c) 2026 Kayhan Belek
+
+The files in this folder (case/: 3D models, CAD scripts, adapter board artwork, images and
+the user manual) are licensed under the Creative Commons Attribution-NonCommercial 4.0
+International License (CC BY-NC 4.0).
+
+You may print, build, change and share them for non-commercial purposes, as long as you
+give credit (Track Fly, https://trackfly.stream) and link to the license. You may not sell
+the files, printed parts, kits or finished devices made from them.
+
+Full text: https://creativecommons.org/licenses/by-nc/4.0/legalcode
+
+The firmware in trackfly_oled/ is under the MIT License (see ../LICENSE).
