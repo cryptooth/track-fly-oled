@@ -223,7 +223,18 @@ static void feedTask(void *) {
       if (sent) vTaskDelay(pdMS_TO_TICKS(500));   // let Track Fly see the change before we read it
       NowPlaying n;
       bool ok = fetchNow(n);
+      static int fails = 0;
+      static uint32_t lastOk = 0;
+      fails = ok ? 0 : fails + 1;
+      if (ok) lastOk = millis();
       if (!ok) { n.reachable = false; n.rxMillis = millis(); }
+      // One lost request (a Wi-Fi hiccup, Track Fly busy for a moment) is not "not found": keep showing
+      // what we had and ask again soon. Only 3 misses in a row over 10 s or more count.
+      if (!ok && lastOk && (fails < 3 || millis() - lastOk < 10000)) {
+        Serial.printf("feed: request failed (%d in a row), keeping the last track\n", fails);
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1500));
+        continue;
+      }
       xSemaphoreTake(feedMux, portMAX_DELAY);
       bool changed = !sameTrack(n, shared);
       float expect = shared.position + (shared.state == "playing" ? (n.rxMillis - shared.rxMillis) / 1000.0f : 0);
@@ -233,9 +244,7 @@ static void feedTask(void *) {
       xSemaphoreGive(feedMux);
       if (ok) fetchNews();
       if (!lastTargets || millis() - lastTargets > 30000) { fetchTargets(); lastTargets = millis(); }
-      static int fails = 0;
       static uint32_t lastDiscover = 0;
-      fails = ok ? 0 : fails + 1;
       if (fails >= 3 && (!lastDiscover || millis() - lastDiscover > 60000)) {
         lastDiscover = millis();
         discover();

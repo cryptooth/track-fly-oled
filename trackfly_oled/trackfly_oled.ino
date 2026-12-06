@@ -18,7 +18,7 @@
  *        1.9 MB app slots for OTA)
  */
 
-#define FW_VERSION "0.6.0"
+#define FW_VERSION "0.6.1"
 
 #include <Arduino.h>
 #include <Preferences.h>
