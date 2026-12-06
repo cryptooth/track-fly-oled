@@ -53,25 +53,25 @@ static int scrollOffset(int w, int avail, uint32_t t, uint8_t speed) {
 struct Seg { const char *s; uint8_t level; };
 
 static void line(const Font &f, int baseline, int y0, int y1, const Seg *seg, int n,
-                 uint32_t t, uint8_t speed) {
-  int w = 0;
+                 uint32_t t, uint8_t speed, int x0 = 0) {
+  int w = 0, avail = GFX_W - x0;
   for (int i = 0; i < n; i++) w += gfx::textWidth(f, seg[i].s);
   // Scroll off: one glide, then the start of the line stays, cut off with an ellipsis.
-  if (speed >= 3 && w > GFX_W && t >= HOLD + scrollTravel(w, speed)) {
+  if (speed >= 3 && w > avail && t >= HOLD + scrollTravel(w, speed)) {
     const char *ell = "\xE2\x80\xA6";
     int ew = gfx::textWidth(f, ell);
     if (!ew) { ell = "..."; ew = gfx::textWidth(f, ell); }
-    int x = 0, clip = GFX_W - ew - 2;
-    for (int i = 0; i < n; i++) x += gfx::text(f, x, baseline, seg[i].s, seg[i].level, 0, clip);
+    int x = x0, clip = GFX_W - ew - 2;
+    for (int i = 0; i < n; i++) x += gfx::text(f, x, baseline, seg[i].s, seg[i].level, x0, clip);
     gfx::text(f, clip + 1, baseline, ell, seg[0].level);
     return;
   }
-  int off = scrollOffset(w, GFX_W, t, speed);
-  for (int copy = 0; copy < (w > GFX_W ? 2 : 1); copy++) {
-    int x = -off + copy * (w + GAP);
-    for (int i = 0; i < n; i++) x += gfx::text(f, x, baseline, seg[i].s, seg[i].level);
+  int off = scrollOffset(w, avail, t, speed);
+  for (int copy = 0; copy < (w > avail ? 2 : 1); copy++) {
+    int x = x0 - off + copy * (w + GAP);
+    for (int i = 0; i < n; i++) x += gfx::text(f, x, baseline, seg[i].s, seg[i].level, x0, GFX_W);
   }
-  if (w > GFX_W) gfx::fadeEdges(0, GFX_W, y0, y1, off ? 14 : 0, 18);
+  if (w > avail) gfx::fadeEdges(x0, GFX_W, y0, y1, off ? 14 : 0, 18);
 }
 
 static void dotRow(const Now &n, uint32_t ms) {
@@ -99,25 +99,36 @@ static void dotRow(const Now &n, uint32_t ms) {
   }
 }
 
-// Battery: a small cell 11x6 px with its nub, filled to the level; below 10 % it blinks.
-// Returns the width it takes (0 when there is no battery).
-static int battery(int right, int top, int pct, uint32_t ms, uint8_t level) {
-  if (pct < 0) return 0;
-  int x = right - 13;
-  if (pct < 10 && (ms / 600) % 2) return 16;
+// Battery: a small cell 13x6 px with its nub, filled to the level; below 10 % it blinks.
+// Charging: a small bolt left of it. Drawn with its left edge at x; returns the width.
+static void bolt(int x, int top, uint8_t level) {
+  static const char *B[7] = {"...#.", "..##.", ".##..", "#####", "..##.", ".##..", ".#..."};
+  for (int j = 0; j < 7; j++) for (int i = 0; i < 5; i++) if (B[j][i] == '#') gfx::pixel(x + i, top + j, level);
+}
+static int batteryWidth(int pct, bool charging) { return pct < 0 ? 0 : charging ? 20 : 13; }
+static void batteryAt(int x, int top, int pct, bool charging, uint32_t ms, uint8_t level) {
+  if (pct < 0) return;
+  if (charging) { bolt(x, top - 1, level); x += 7; }
+  if (pct < 10 && !charging && (ms / 600) % 2) return;
   for (int i = 0; i < 11; i++) { gfx::pixel(x + i, top, level); gfx::pixel(x + i, top + 5, level); }
   for (int j = 1; j < 5; j++) { gfx::pixel(x, top + j, level); gfx::pixel(x + 10, top + j, level); }
   gfx::fill(x + 11, top + 2, 2, 2, level);
   int w = (pct * 9 + 50) / 100;
   if (w > 0) gfx::fill(x + 1, top + 1, w, 4, level);
-  return 16;
+}
+// Right-aligned at `right`; returns the room it takes (with a gap), 0 without a battery.
+static int battery(int right, int top, int pct, bool charging, uint32_t ms, uint8_t level) {
+  int w = batteryWidth(pct, charging);
+  if (!w) return 0;
+  batteryAt(right - w, top, pct, charging, ms, level);
+  return w + 3;
 }
 
 void nowPlaying(const Now &n, uint32_t ms) {
   gfx::clear();
   uint8_t dim = n.playing ? 0 : 1;
   // meta line
-  int bw = battery(GFX_W, 3, n.battery, ms, dim ? 4 : 6);
+  int bw = battery(GFX_W - 1, 3, n.battery, n.charging, ms, dim ? 4 : 6);
   int wR = gfx::textWidth(F_META, n.metaR);
   gfx::text(F_META, GFX_W - bw - wR, 9, n.metaR, dim ? 4 : 6);
   gfx::text(F_META, 0, 9, n.metaL, dim ? 4 : 6, 0, GFX_W - bw - wR - 12);
@@ -138,8 +149,14 @@ void nowPlaying(const Now &n, uint32_t ms) {
 // With headlines the clock moves up and they glide along the bottom without a pause.
 void clock(const Clock &c, uint32_t ms) {
   gfx::clear();
-  battery(GFX_W - 2, 2, c.battery, ms, 5);
   bool news = c.news && *c.news;
+  {   // the battery stays whole in a corner while the rest roams (burn-in care)
+    int w = batteryWidth(c.battery, c.charging), sx = gfx::shiftX, sy = gfx::shiftY;
+    uint8_t k = news ? (c.corner & 1) : (c.corner & 3);   // the ticker owns the bottom
+    gfx::shiftX = gfx::shiftY = 0;
+    batteryAt(k & 1 ? GFX_W - 2 - w : 2, k & 2 ? GFX_H - 8 : 2, c.battery, c.charging, ms, 5);
+    gfx::shiftX = sx; gfx::shiftY = sy;
+  }
   int w = gfx::textWidth(F_CLOCK, c.time);
   gfx::text(F_CLOCK, (GFX_W - w) / 2, news ? 31 : 38, c.time, 11);
   char line[96];
@@ -210,7 +227,7 @@ void info(const char *title, const char *l1, const char *l2, const char *l3) {
   for (int i = 0; i < 3; i++) if (l[i]) gfx::text(F_META, 0, 31 + i * 13, l[i], lv[i]);
 }
 
-void logo(uint32_t ms) {
+void logo(uint32_t ms, const char *version) {
   gfx::clear();
   // 7 dots, the 5th lifted out of the row: the Track Fly mark
   const float pitch = 13, cx0 = GFX_W / 2 - 3 * pitch, cy = 26;
@@ -222,6 +239,133 @@ void logo(uint32_t ms) {
   const char *name = "TRACK FLY";
   int w = gfx::textWidth(F_META, name);
   gfx::text(F_META, (GFX_W - w) / 2, 52, name, 7);
+  if (version && *version) {
+    int vw = gfx::textWidth(F_META, version);
+    gfx::text(F_META, (GFX_W - vw) / 2, 63, version, 3);
+  }
+}
+
+// ---------- paused / new track: only the title and the artist, big ----------
+static void bigLines(const Now &n, uint32_t ms, bool mark) {
+  gfx::clear();
+  battery(GFX_W - 1, 1, n.battery, n.charging, ms, 5);
+  int x0 = 0;
+  if (mark) {   // a big pause mark beside the two lines
+    gfx::fill(3, 15, 5, 37, 12);
+    gfx::fill(12, 15, 5, 37, 12);
+    x0 = 26;
+  }
+  uint32_t t = ms - n.since;
+  Seg title[] = {{n.title, 15}};
+  line(F_TITLE, 33, 12, 38, title, 1, t, n.speed, x0);
+  Seg sub[] = {{n.artist, 11}};
+  line(F_SUB, 52, 38, 56, sub, 1, t, n.speed, x0);
+}
+void paused(const Now &n, uint32_t ms) { bigLines(n, ms, true); }
+void newTrack(const Now &n, uint32_t ms) { bigLines(n, ms, false); }
+
+// ---------- full-screen card ----------
+static void tri(int x, int cy, int w, int h, bool right, uint8_t level) {   // solid triangle
+  for (int i = 0; i < w; i++) {
+    int k = right ? i : w - 1 - i;
+    int half = (h / 2) * (w - k) / w;
+    gfx::fill(x + i, cy - half, 1, 2 * half + 1, level);
+  }
+}
+
+static void icon(uint8_t ic, int cx, int cy, int pct) {
+  const uint8_t L = 13;
+  switch (ic) {
+    case IC_PLAY:  tri(cx - 9, cy, 20, 24, true, L); break;
+    case IC_PAUSE: gfx::fill(cx - 9, cy - 12, 6, 25, L); gfx::fill(cx + 3, cy - 12, 6, 25, L); break;
+    case IC_PREV:  gfx::fill(cx - 13, cy - 10, 3, 21, L); tri(cx - 10, cy, 11, 20, false, L); tri(cx + 1, cy, 11, 20, false, L); break;
+    case IC_NEXT:  tri(cx - 12, cy, 11, 20, true, L); tri(cx - 1, cy, 11, 20, true, L); gfx::fill(cx + 10, cy - 10, 3, 21, L); break;
+    case IC_VOLUME:
+      gfx::fill(cx - 12, cy - 4, 6, 9, L); tri(cx - 7, cy, 9, 22, false, L);
+      gfx::fill(cx + 5, cy - 3, 2, 7, L - 4); gfx::fill(cx + 10, cy - 7, 2, 15, L - 6); break;
+    case IC_BRIGHT:
+      disc(cx, cy, 5.5f, L);
+      for (int a = 0; a < 8; a++) {
+        static const float dx[8] = {1, .707f, 0, -.707f, -1, -.707f, 0, .707f}, dy[8] = {0, .707f, 1, .707f, 0, -.707f, -1, -.707f};
+        disc(cx + dx[a] * 10.5f, cy + dy[a] * 10.5f, 1.6f, L);
+      }
+      break;
+    case IC_ZONE:      // the Track Fly mark: three dots, the middle one lifted
+      disc(cx - 9, cy + 4, 3, 7); disc(cx, cy - 5, 3.4f, 15); disc(cx + 9, cy + 4, 3, 7); break;
+    case IC_BATTERY: {
+      int x = cx - 14, y = cy - 8;
+      gfx::fill(x, y, 26, 2, L); gfx::fill(x, y + 15, 26, 2, L);
+      gfx::fill(x, y, 2, 17, L); gfx::fill(x + 24, y, 2, 17, L); gfx::fill(x + 26, y + 5, 3, 7, L);
+      int w = pct < 0 ? 0 : (pct * 20 + 50) / 100;
+      if (w > 0) gfx::fill(x + 3, y + 3, w, 11, pct <= 15 ? 15 : 10);
+      break;
+    }
+    case IC_PLUG: {
+      static const char *B[13] = {"......###", ".....###.", "....###..", "...###...", "..#######",
+                                  ".#######.", "....###..", "...###...", "..###....", ".###.....",
+                                  "###......", "##.......", "#........"};
+      for (int j = 0; j < 13; j++) for (int i = 0; i < 9; i++)
+        if (B[j][i] == '#') gfx::fill(cx - 9 + i * 2, cy - 13 + j * 2, 2, 2, L);
+      break;
+    }
+    case IC_WARN: gfx::fill(cx - 3, cy - 13, 6, 18, 15); gfx::fill(cx - 3, cy + 8, 6, 6, 15); break;
+    case IC_MOON:
+      for (int y = cy - 13; y <= cy + 13; y++)
+        for (int x = cx - 13; x <= cx + 13; x++) {
+          float a = (x - cx) * (x - cx) + (y - cy) * (y - cy), b = (x - cx - 7) * (x - cx - 7) + (y - cy + 4) * (y - cy + 4);
+          if (a <= 144 && b > 110) gfx::pixel(x, y, L);
+        }
+      break;
+  }
+}
+
+void card(const Card &c, uint32_t ms) {
+  (void)ms;
+  gfx::clear();
+  int x0 = 6;
+  if (c.icon) {
+    icon(c.icon, 24, c.bar >= 0 ? 28 : 32, c.battery);
+    x0 = 52;
+  }
+  int avail = GFX_W - x0 - 4;
+  bool bar = c.bar >= 0;
+  if (c.head && *c.head) gfx::text(F_META, x0, bar ? 13 : 17, c.head, 6, x0, GFX_W);
+  const Font *f = &F_TITLE;
+  if (gfx::textWidth(*f, c.big) > avail) f = &F_SUB;
+  int base = bar ? (f == &F_TITLE ? 38 : 35) : (f == &F_TITLE ? 45 : 42);
+  gfx::text(*f, x0, base, c.big, 15, x0, GFX_W - 2);
+  if (gfx::textWidth(*f, c.big) > avail) gfx::fadeEdges(x0, GFX_W, base - 22, base + 6, 0, 18);
+  if (bar) {
+    int n = (GFX_W - x0 - 4) / PITCH + 1, lit = (c.bar * n + 50) / 100;
+    for (int i = 0; i < n; i++) gfx::dot(x0 + 1 + i * PITCH, 55, i < lit ? 14 : 2);
+  }
+}
+
+void status(const Row *rows, int n) {
+  gfx::clear();
+  int lw = 0;
+  for (int i = 0; i < n; i++) { int w = gfx::textWidth(F_META, rows[i].label); if (w > lw) lw = w; }
+  lw += 10;
+  for (int i = 0; i < n && i < 4; i++) {
+    int base = 12 + i * 15;
+    int rw = gfx::textWidth(F_META, rows[i].right);
+    gfx::text(F_META, 0, base, rows[i].label, 7);
+    int vx = lw + gfx::text(F_META, lw, base, rows[i].value, 14, lw, GFX_W - rw - 8);
+    if (rows[i].bolt) bolt(vx + 6, base - 8, 13);
+    if (rw) gfx::text(F_META, GFX_W - rw, base, rows[i].right, 6);
+  }
+}
+
+void progress(const char *head, int pct) {
+  gfx::clear();
+  int hw = gfx::textWidth(F_META, head);
+  gfx::text(F_META, (GFX_W - hw) / 2, 13, head, 7);
+  char big[16];
+  if (pct >= 0) snprintf(big, sizeof big, "%d %%", pct); else snprintf(big, sizeof big, "Starting");
+  int bw = gfx::textWidth(F_TITLE, big);
+  gfx::text(F_TITLE, (GFX_W - bw) / 2, 39, big, 15);
+  int n = DOTS, lit = pct < 0 ? 0 : (pct * n + 50) / 100;
+  for (int i = 0; i < n; i++) gfx::dot(DOT_X0 + i * PITCH, 55, i < lit ? 14 : 2);
 }
 
 void toast(const char *s) {

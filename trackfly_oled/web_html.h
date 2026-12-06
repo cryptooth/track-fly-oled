@@ -112,6 +112,7 @@ static const char CONTROL_HTML[] PROGMEM = R"HTML(<!doctype html><html><head><me
 <label class=chk><input type=checkbox data-bit=16> Battery level, top right (needs the battery divider)</label>
 <label class=chk><input type=checkbox data-bit=32> Clock when nothing plays (off: the screen goes dark)</label>
 <label class=chk><input type=checkbox id=mini> After 2 hours with nothing playing, a small drifting clock instead (kinder to the OLED)</label>
+<label class=chk><input type=checkbox id=saver> Battery saver: on battery, the screen goes dark after 10 minutes without music (a key lights it)</label>
 <p class=hint>Burn-in care: the clock moves a little every minute and dims after 10 minutes without music; a key or a track brings it back.</p>
 <label class=chk><input type=checkbox id=flip> Upside down (mounted the other way round)</label>
 <label class=chk><input type=checkbox id=night> Night mode</label>
@@ -130,6 +131,7 @@ static const char CONTROL_HTML[] PROGMEM = R"HTML(<!doctype html><html><head><me
 
 <section><h2>Device</h2>
 <label>Wiring</label><select id=board onchange="if(confirm('Change the wiring? The device restarts.'))fetch('/api/settings',{method:'POST',body:new URLSearchParams({board:this.value})});else this.value=this.dataset.v"><option value=0>Hand-wired (CLK 4, DIN 6, CS 7, RES 2, DC 5; keys 8, 9, 10, 20; battery GPIO1)</option><option value=1>Single-sided board (CLK 5, DIN 6, CS 20, RES 21, DC 7; keys 1-4; battery GPIO0)</option></select>
+<label class=chk><input type=checkbox id=chgsense onchange="fetch('/api/settings',{method:'POST',body:new URLSearchParams({chgSense:this.checked?1:0})})"> Charger wired to GPIO10 (USB-C 5V &rarr; 100k &rarr; GPIO10 &rarr; 2 &times; 100k &rarr; GND): the charging mark shows at once</label>
 <label>Name (opens as name.local)</label><input type=text id=name maxlength=31>
 <label>New web password (blank keeps the current one, user is admin)</label><input type=password id=wpass maxlength=31>
 <label class=chk><input type=checkbox id=nopass> Remove the password</label>
@@ -168,7 +170,7 @@ async function poll(){
   $('wifi').textContent=j.ssid+' · '+j.rssi+' dBm';$('addr').textContent=j.ip;
   $('upd').textContent=j.updStatus||'';const nw=j.latest&&j.latest!=j.fw&&/available/.test(j.updStatus);$('updnow').style.display=nw?'':'none';if(nw)$('updnow').textContent='Install '+j.latest;
   if(first){first=false;$('newson').checked=j.newsOn;$('newsurl').value=j.newsUrl||'';$('newsn').value=String(j.newsN||10);if(![...$('newsn').options].some(o=>o.selected))$('newsn').add(new Option(j.newsN,j.newsN,true,true));
-   $('feed').value=j.feed;$('name').value=j.name;$('flip').checked=j.flip;$('autoupd').checked=j.autoUpdate;$('board').value=String(j.board||0);$('board').dataset.v=String(j.board||0);$('night').checked=j.night;$('nfrom').value=m2t(j.nightFrom);$('nto').value=m2t(j.nightTo);$('nmode').value=j.nightMode;$('mini').checked=j.miniClock;
+   $('feed').value=j.feed;$('name').value=j.name;$('flip').checked=j.flip;$('autoupd').checked=j.autoUpdate;$('board').value=String(j.board||0);$('board').dataset.v=String(j.board||0);$('night').checked=j.night;$('nfrom').value=m2t(j.nightFrom);$('nto').value=m2t(j.nightTo);$('nmode').value=j.nightMode;$('mini').checked=j.miniClock;$('saver').checked=j.saver!==false;$('chgsense').checked=!!j.chgSense;
    $('tz').value=j.tz;BR=j.bright;SP=j.speed;seg();
    BITS.forEach(c=>c.checked=(j.show&+c.dataset.bit)!=0);
    const s=$('follow');s.add(new Option('Auto (whatever is playing)','|'));
@@ -182,7 +184,7 @@ async function poll(){
 async function save(){
  const fv=$('follow').value.split('|');
  const b=new URLSearchParams({feed:$('feed').value,source:fv[0],zone:fv.slice(1).join('|'),
-  bright:BR,speed:SP,show:BITS.reduce((m,c)=>c.checked?m|+c.dataset.bit:m,0xFF00),flip:$('flip').checked?1:0,autoUpdate:$('autoupd').checked?1:0,night:$('night').checked?1:0,nightFrom:t2m($('nfrom').value),nightTo:t2m($('nto').value),nightMode:$('nmode').value,tz:$('tz').value,name:$('name').value,newsOn:$('newson').checked?1:0,newsUrl:$('newsurl').value,newsN:$('newsn').value,miniClock:$('mini').checked?1:0});
+  bright:BR,speed:SP,show:BITS.reduce((m,c)=>c.checked?m|+c.dataset.bit:m,0xFF00),flip:$('flip').checked?1:0,autoUpdate:$('autoupd').checked?1:0,night:$('night').checked?1:0,nightFrom:t2m($('nfrom').value),nightTo:t2m($('nto').value),nightMode:$('nmode').value,tz:$('tz').value,name:$('name').value,newsOn:$('newson').checked?1:0,newsUrl:$('newsurl').value,newsN:$('newsn').value,miniClock:$('mini').checked?1:0,saver:$('saver').checked?1:0});
  if($('wpass').value)b.append('wpass',$('wpass').value);
  if($('nopass').checked)b.append('nopass','1');
  $('st').textContent='Saving…';

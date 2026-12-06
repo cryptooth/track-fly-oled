@@ -22,6 +22,8 @@ struct Settings {
   String newsUrl = "";              // RSS / Atom feed, read by Track Fly (/news)
   uint8_t newsN  = 10;              // how many headlines
   bool autoUpdate = true;           // install new firmware from trackfly.stream by itself
+  bool chgSense = false;            // charger input wired to GPIO10 (single-sided board): instant charging mark
+  bool saver = true;                // on battery: screen off after 10 min without music
   uint8_t board  = 1;               // wiring: 0 hand-wired, 1 single-sided carrier board (default, oled.ino)
   bool miniClock = false;           // after 2 h with nothing playing: a small drifting clock (burn-in)
 };
@@ -89,6 +91,7 @@ String newsStatus();                          // for the web page
 void newsRefresh();                           // read the feed again now (settings saved)
 struct CtrlMsg { char action[12]; int value; };   // one queued /control request
 // GET /control for what the display follows: playpause | next | prev | volume (value 0-100)
+bool feedControlFailed();        // a key's command did not reach Track Fly (clears it)
 void feedControl(const char *action, int value = -1);
 
 // ---------- keys.ino (1x4 membrane keypad: GPIO0, 1, 10, 20 to GND) ----------
@@ -97,6 +100,9 @@ void batBegin();
 void batLoop();
 int batPct();                   // 0..100, -1 = no battery
 float batV();
+float batRaw();                 // last single reading, for the web page
+bool batCharging();             // guessed from the voltage (the shield has no charge pin)
+bool batOnBattery();            // a battery is seen and it is not charging
 void keysLoop();
 
 // ---------- update.ino ----------
@@ -114,7 +120,12 @@ void uiLoop();
 void uiMessage(const char *title, const char *line1 = nullptr, const char *line2 = nullptr,
                const char *qr = nullptr);   // shown until uiShowMain()
 void uiShowMain();
+void uiProgress(const String &head, int pct);   // firmware update: big % and a bar, drawn at once
 void uiToast(const String &s, uint32_t ms = 2200);
+// Full screen for a moment: icon (screens::Icon), small heading, big line, bar 0..100 or -1.
+void uiCard(uint8_t icon, const String &head, const String &big, int bar = -1, uint32_t ms = 1300);
+bool uiPlaying();                // the followed player is playing now
+void uiSleepTimer();             // keys 3 + 4: 15, 30, 60 min, off
 void uiApplySettings();
 void uiDrawNow();                // draw + push right away (before a long blocking step)
 bool uiKeyWake();                // a key was pressed: true if it only woke the screen

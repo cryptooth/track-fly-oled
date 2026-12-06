@@ -100,5 +100,31 @@ int main() {
   screens::info("Wish You Were Here", "Pink Floyd", "ROON \xC2\xB7 KITCHEN \xC2\xB7 4/5 \xC2\xB7 VOL 42",
                 "192.168.1.42 \xC2\xB7 v0.2.0");
   save("11-info");
+  // 0.6: full-screen cards, the paused screen, battery corners
+  { screens::Now p; p.title = "Wish You Were Here"; p.artist = "Pink Floyd"; p.playing = false; p.battery = 64;
+    screens::paused(p, 0); save("12-paused-full");
+    p.title = "Shine On You Crazy Diamond (Parts I\xE2\x80\x93V)"; p.charging = true; screens::paused(p, 0); save("12b-paused-long"); }
+  { screens::Card k;
+    k.icon = screens::IC_PAUSE; k.head = "PAUSE"; k.big = "Wish You Were Here"; screens::card(k, 0); save("13-card-pause");
+    k = screens::Card(); k.icon = screens::IC_NEXT; k.big = "Next"; screens::card(k, 0); save("13b-card-next");
+    k = screens::Card(); k.icon = screens::IC_VOLUME; k.head = "VOLUME"; k.big = "42"; k.bar = 42; screens::card(k, 0); save("13c-card-volume");
+    k = screens::Card(); k.icon = screens::IC_BRIGHT; k.head = "BRIGHTNESS"; k.big = "High"; k.bar = 75; screens::card(k, 0); save("13d-card-bright");
+    k = screens::Card(); k.icon = screens::IC_ZONE; k.head = "FOLLOWING"; k.big = "Roon \xC2\xB7 Living Room"; screens::card(k, 0); save("13e-card-zone");
+    k = screens::Card(); k.icon = screens::IC_BATTERY; k.head = "BATTERY LOW"; k.big = "14 %"; k.battery = 14; screens::card(k, 0); save("13f-card-battery");
+    k = screens::Card(); k.icon = screens::IC_PLUG; k.head = "CHARGING"; k.big = "62 %"; screens::card(k, 0); save("13g-card-charging");
+    k = screens::Card(); k.icon = screens::IC_WARN; k.head = "PLAY / PAUSE"; k.big = "Track Fly not reachable"; screens::card(k, 0); save("13h-card-unreachable");
+    k = screens::Card(); k.icon = screens::IC_MOON; k.head = "SLEEP TIMER"; k.big = "30 min"; screens::card(k, 0); save("13i-card-sleep"); }
+  { screens::Clock c2; c2.time = "21:08"; c2.date = "TUE 17 NOV"; c2.note = "ROON \xC2\xB7 DAC"; c2.battery = 80; c2.charging = true;
+    screens::setShift(16, 6); c2.corner = 3; screens::clock(c2, 0); save("14-clock-battery-corner");
+    screens::setShift(-16, -6); c2.corner = 0; c2.charging = false; screens::clock(c2, 0); save("14b-clock-battery-corner");
+    screens::setShift(0, 0); }
+  screens::logo(2000, "v0.6.0"); save("9b-logo-version");
+  { screens::Row r[4];
+    r[0].label = "BATTERY"; r[0].value = "67 % \xC2\xB7 3.88 V"; r[0].bolt = true;
+    r[1].label = "SCREEN"; r[1].value = "50 %"; r[1].right = "v0.6.0";
+    r[2].label = "SLEEP"; r[2].value = "25 MIN"; r[2].right = "WIFI -57 dBm";
+    r[3].label = "IP"; r[3].value = "192.168.86.227"; r[3].right = "";
+    screens::status(r, 4); save("11b-status"); }
+  screens::progress("UPDATING TO v0.6.1", 42); save("15-update-progress");
   return 0;
 }

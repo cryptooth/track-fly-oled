@@ -169,9 +169,7 @@ void updateLoop(bool idle) {
     if (!showing || updPct != shown) {
       showing = true;
       shown = updPct;
-      String from = "to v" + updateLatest();
-      String p = updPct >= 0 ? String(updPct) + "%" : String("Starting");
-      uiMessage("Updating", from.c_str(), p.c_str());
+      uiProgress("UPDATING TO v" + updateLatest(), updPct);
     }
     return;
   }

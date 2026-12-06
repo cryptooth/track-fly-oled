@@ -10,6 +10,7 @@
 //   key 4    track details (7 s)         brightness step; after Max the screen goes off
 //   1 + 4    held 3 s: WiFi setup mode
 //   2 + 3    held 1 s: clock instead of the track (again: back)
+//   3 + 4    held 1 s: sleep timer 15 / 30 / 60 min / off (pauses and darkens at the end)
 //
 // A press while the screen is dark only lights it. Two keys pressed together never
 // also do their single-key action.
@@ -78,7 +79,7 @@ static void nextZone() {
   settingsSave();
   feedKick();
   String label = t.zone.length() ? "Roon \xC2\xB7 " + t.zone : (t.source.length() ? t.label : String("Auto"));
-  uiToast("Following " + label);
+  uiCard(screens::IC_ZONE, "FOLLOWING", label, -1, 1800);
 }
 
 static void brightnessStep() {
@@ -93,14 +94,19 @@ static void brightnessStep() {
   settingsSave();
   uiApplySettings();
   static const char *names[] = {"Low", "Medium", "High", "Max"};
-  uiToast(String("Brightness ") + names[cfg.bright]);
+  uiCard(screens::IC_BRIGHT, "BRIGHTNESS", names[cfg.bright], (cfg.bright + 1) * 25);
 }
 
 static void onShort(int k) {
   switch (k) {
-    case 0: feedControl("prev"); uiToast("Previous"); break;
-    case 1: feedControl("playpause"); uiToast("Play / pause"); break;
-    case 2: feedControl("next"); uiToast("Next"); break;
+    case 0: feedControl("prev"); uiCard(screens::IC_PREV, "", "Previous"); break;
+    case 1: {
+      bool was = uiPlaying();
+      feedControl("playpause");
+      uiCard(was ? screens::IC_PAUSE : screens::IC_PLAY, "", was ? "Pause" : "Play");
+      break;
+    }
+    case 2: feedControl("next"); uiCard(screens::IC_NEXT, "", "Next"); break;
     case 3: uiInfo(); break;
   }
 }
@@ -147,6 +153,9 @@ void keysLoop() {
       } else if (held == 2 && keys[1].down && keys[2].down && both > 1000) {
         comboFired = true;
         uiToggleClock();
+      } else if (held == 2 && keys[2].down && keys[3].down && both > 1000) {
+        comboFired = true;
+        uiSleepTimer();
       }
     }
     return;

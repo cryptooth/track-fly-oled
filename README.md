@@ -61,6 +61,7 @@ Two pin maps; choose one on the device's web page (**Wiring**) or with the seria
 | CS | GPIO20 | GPIO7 |
 | Keys 1–4 (to GND) | GPIO1, 2, 3, 4 | GPIO8, 9, 10, 20 |
 | Battery (100k/100k divider from the cell) | GPIO0 | GPIO1 |
+| Charger sense, optional (charge USB-C 5V → 100k → pin → 2 × 100k → GND; tick it on the web page) | GPIO10 | none |
 
 The module must be in 4-wire SPI mode (**R19 and R21 fitted**, the usual setting). Leave D2–D7 unconnected. Never tie D/C to GND while the firmware drives it. Do not hold key 2 while switching on (GPIO2 and GPIO9 are strapping pins).
 
@@ -75,7 +76,7 @@ Four keys to GND (the firmware turns on the internal pull-ups): a 1×4 membrane 
 | 3 | next track | volume up (keeps going while held) |
 | 4 | track details for 7 s (album, source, zone, volume, address) | brightness step; after Max the screen turns off |
 
-Hold **1 + 4** for 3 s to open WiFi setup; hold **2 + 3** for 1 s to show the clock instead of the track (again to go back). On a dark screen the first press only lights it. While the volume changes, the dot row shows the level. Volume works for Roon, Apple Music and Spotify.
+Hold **1 + 4** for 3 s to open WiFi setup; hold **2 + 3** for 1 s to show the clock instead of the track (again to go back); hold **3 + 4** for 1 s for the sleep timer (15, 30, 60 min, off: at the end the music pauses and the screen goes dark). On a dark screen the first press only lights it. Every key shows what it did full screen for a moment; the volume shows as a big number with a bar. Paused, the screen shows only the title and the artist, large, beside a pause mark. Volume works for Roon, Apple Music and Spotify.
 
 ## Install
 

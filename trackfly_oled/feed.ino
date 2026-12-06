@@ -10,6 +10,7 @@ static NowPlaying shared;
 static uint32_t sharedRev = 0;
 static Target targets[12];
 static QueueHandle_t ctrlQueue;
+static volatile bool ctrlFailed = false;   // a key's command did not get through
 static int targetCount = 0;
 
 static String urlEncode(const String &s) {
@@ -130,12 +131,16 @@ static void sendControl(const CtrlMsg &m) {
   String body;
   bool ok = httpGet(url, body);
   Serial.printf("control %s %d -> %s\n", m.action, m.value, ok ? "ok" : "failed");
+  if (!ok) ctrlFailed = true;
 }
+
+bool feedControlFailed() { bool f = ctrlFailed; ctrlFailed = false; return f; }
 
 void feedControl(const char *action, int value) {
   CtrlMsg m;
   strlcpy(m.action, action, sizeof m.action);
   m.value = value;
+  if (!wifiReady()) { ctrlFailed = true; return; }
   xQueueSend(ctrlQueue, &m, 0);
   feedKick();
 }
@@ -239,6 +244,8 @@ static void feedTask(void *) {
       else if (n.state == "playing") wait = 2000;
       else if (n.state == "paused") wait = 3000;
       else wait = 4000;
+      // Battery saver: nothing playing on battery, so ask less often (a key still asks at once).
+      if (cfg.saver && batOnBattery() && n.state != "playing") wait = n.state == "paused" ? 5000 : 10000;
     }
     ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(wait));   // feedKick() wakes us early
   }

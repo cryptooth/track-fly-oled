@@ -175,6 +175,11 @@ static void handleState() {
   doc["speed"] = cfg.speed;
   doc["newsOn"] = cfg.newsOn;
   doc["miniClock"] = cfg.miniClock;
+  doc["charging"] = batCharging();
+  doc["vraw"] = batRaw();
+  doc["reset"] = (int)esp_reset_reason();   // 1 power on, 3 software, 4 panic, 9 brownout ...
+  doc["saver"] = cfg.saver;
+  doc["chgSense"] = cfg.chgSense;
   doc["newsUrl"] = cfg.newsUrl;
   doc["newsN"] = cfg.newsN;
   doc["newsStatus"] = newsStatus();
@@ -231,6 +236,8 @@ static void handleSettings() {
   if (server.hasArg("speed")) cfg.speed = constrain(server.arg("speed").toInt(), 0, 3);
   if (server.hasArg("show"))  cfg.show = (uint16_t)server.arg("show").toInt();
   if (server.hasArg("miniClock")) cfg.miniClock = server.arg("miniClock") == "1";
+  if (server.hasArg("saver")) cfg.saver = server.arg("saver") == "1";
+  if (server.hasArg("chgSense")) { cfg.chgSense = server.arg("chgSense") == "1"; batBegin(); }
   if (server.hasArg("autoUpdate")) cfg.autoUpdate = server.arg("autoUpdate") == "1";
   if (server.hasArg("wpass") && server.arg("wpass").length()) cfg.webPass = server.arg("wpass");
   if (server.hasArg("nopass")) cfg.webPass = "";
@@ -275,6 +282,7 @@ static void handleFactory() {
 // the image header carries the chip id (bytes 12-13, 5 = C3).
 static bool fwAuth = false;
 static String fwErr;
+static int fwTotal = 0;
 
 static void handleUpdateUpload() {
   HTTPUpload &up = server.upload();
@@ -282,8 +290,8 @@ static void handleUpdateUpload() {
     fwErr = "";
     fwAuth = netMode == NET_AP || cfg.webPass.length() == 0 || server.authenticate("admin", cfg.webPass.c_str());
     if (!fwAuth) { fwErr = "not authorized"; return; }
-    uiMessage("Updating", "Do not unplug");
-    uiDrawNow();
+    fwTotal = server.clientContentLength();   // the whole request: the file plus a little form framing
+    uiProgress("UPDATING \xC2\xB7 DO NOT UNPLUG", fwTotal > 0 ? 0 : -1);
     if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) fwErr = Update.errorString();
   } else if (up.status == UPLOAD_FILE_WRITE) {
     if (!fwAuth || fwErr.length()) return;
@@ -294,6 +302,7 @@ static void handleUpdateUpload() {
       }
     }
     if (Update.write(up.buf, up.currentSize) != up.currentSize) fwErr = Update.errorString();
+    if (fwTotal > 0) uiProgress("UPDATING \xC2\xB7 DO NOT UNPLUG", min(99, (int)((up.totalSize + up.currentSize) * 100LL / fwTotal)));
   } else if (up.status == UPLOAD_FILE_END) {
     if (!fwAuth || fwErr.length()) return;
     if (!Update.end(true)) fwErr = Update.errorString();
