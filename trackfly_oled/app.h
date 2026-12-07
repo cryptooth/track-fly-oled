@@ -10,6 +10,7 @@ struct Settings {
   String name    = "";              // mDNS name -> http://<name>.local (default track-fly-<mac4>)
   String webPass = "";              // web UI password (user "admin"), empty = no password
   int32_t tz     = 10800;           // UTC offset in seconds (Turkey = +3)
+  String  tzp    = "";              // POSIX TZ of a region (daylight saving); empty = fixed offset tz
   uint8_t bright = 2;               // brightness step 0..3
   bool flip      = false;           // mounted upside down
   bool night     = false;           // night mode on

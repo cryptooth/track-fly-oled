@@ -18,7 +18,7 @@
  *        1.9 MB app slots for OTA)
  */
 
-#define FW_VERSION "0.6.1"
+#define FW_VERSION "0.6.2"
 
 #include <Arduino.h>
 #include <Preferences.h>
@@ -55,6 +55,7 @@ void settingsLoad() {
   cfg.name    = prefs.getString("name", String("track-fly-") + macSuffix());
   cfg.webPass = prefs.getString("wpass", cfg.webPass);
   cfg.tz      = prefs.getInt("tz", cfg.tz);
+  cfg.tzp     = prefs.getString("tzp", cfg.tzp);
   cfg.bright  = prefs.getUChar("bright", cfg.bright);
   cfg.flip    = prefs.getBool("flip", cfg.flip);
   cfg.night     = prefs.getBool("night", cfg.night);
@@ -86,6 +87,7 @@ void settingsSave() {
   prefs.putString("name", cfg.name);
   prefs.putString("wpass", cfg.webPass);
   prefs.putInt("tz", cfg.tz);
+  prefs.putString("tzp", cfg.tzp);
   prefs.putUChar("bright", cfg.bright);
   prefs.putBool("flip", cfg.flip);
   prefs.putBool("night", cfg.night);
