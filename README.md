@@ -6,7 +6,15 @@ Firmware that turns an **ESP32-C3 SuperMini** and a **3.12" 256×64 SSD1322 OLED
 
 It reads the feed of **[Track Fly](https://trackfly.stream)**, a free macOS menu bar app that turns what is playing in Apple Music, Spotify, Roon and Plex into one JSON feed on your local network. You need Track Fly running on a Mac on the same network.
 
-**Website and downloads: [trackfly.stream](https://trackfly.stream)** · Ready-made firmware: [trackfly.stream/firmware/oled](https://trackfly.stream/firmware/oled/) · The touch display version: [track-fly-waveshare](https://github.com/cryptooth/track-fly-waveshare)
+**Website and downloads: [trackfly.stream](https://trackfly.stream)** · Ready-made firmware: [trackfly.stream/firmware/oled](https://trackfly.stream/firmware/oled/)
+
+### Track Fly displays
+
+| Display | Board | Screen | Repository |
+|---|---|---|---|
+| Touch bar | Waveshare ESP32-S3-Touch-LCD-3.49 | 640×172 colour touch, battery | [track-fly-waveshare](https://github.com/cryptooth/track-fly-waveshare) |
+| OLED | ESP32-C3 SuperMini | 3.12" 256×64 SSD1322, 4 keys | [track-fly-oled](https://github.com/cryptooth/track-fly-oled) |
+| TFT, CYD, Track Fly mini | ESP32-C3, ESP32-2432S028, Wemos D1 mini | 2.4"/2.8" colour touch, 0.96" 128×64 OLED | [track-fly-displays](https://github.com/cryptooth/track-fly-displays) |
 
 | Volume (keypad) | Track details (keypad) |
 |---|---|
